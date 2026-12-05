@@ -30,7 +30,9 @@ export const waitForDocker = async (): Promise<void> => {
       return;
     }
     if (performance.now() >= deadline) {
-      throw new Error(`The Docker daemon did not answer within ${timeoutMs} ms\n${daemonLogPath}:\n${await daemonLog()}`);
+      throw new Error(
+        `The Docker daemon did not answer within ${timeoutMs} ms\n${daemonLogPath}:\n${await daemonLog()}`,
+      );
     }
     await delay(intervalMs);
   }
