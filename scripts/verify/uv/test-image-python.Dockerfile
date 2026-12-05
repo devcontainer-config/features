@@ -9,3 +9,4 @@ FROM mcr.microsoft.com/devcontainers/base:debian
 COPY --from=uv /features/uv/ /opt/devcontainer-config/features/uv/
 COPY --from=python /features/uv/ /opt/devcontainer-config/features/uv/
 COPY options.json /opt/devcontainer-config/features/uv/options.json
+COPY scripts/ /opt/devcontainer-config/verify/

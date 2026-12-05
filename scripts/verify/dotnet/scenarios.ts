@@ -1,4 +1,3 @@
-// spell-checker:ignore compinit
 import path from "node:path";
 
 import { z } from "zod";
@@ -9,6 +8,7 @@ import { selectionSchema } from "../arguments.js";
 import type { ComponentImage, TestImage, Workspace } from "../lifecycle.js";
 import { lifecycle } from "../lifecycle.js";
 import type { Exec, Scenario, ScenarioVariant } from "../run.js";
+import { verifyScript } from "../run.js";
 import type { Serve } from "../serve.js";
 import type { Selection, SelectionTarget } from "./selection.js";
 import { staging } from "./staging.js";
@@ -104,40 +104,38 @@ const completionFiles = [
 ];
 
 const completionsPresent: Exec = {
-  command: ["sh", "-c", `for file in ${completionFiles.join(" ")}; do test -s "$file" || exit 1; done; echo present`],
+  command: [verifyScript("files-present.sh"), ...completionFiles],
   expect: { stdout: ["present"] },
 };
 
 const completionsAbsent: Exec = {
-  command: ["sh", "-c", `for file in ${completionFiles.join(" ")}; do test ! -e "$file" || exit 1; done; echo absent`],
+  command: [verifyScript("files-absent.sh"), ...completionFiles],
   expect: { stdout: ["absent"] },
 };
 
 const bashCompletionRegistration: Exec = {
-  command: [
-    "bash",
-    "-lc",
-    "source /usr/share/bash-completion/bash_completion; _completion_loader dotnet; complete -p dotnet",
-  ],
+  command: ["bash", "-l", verifyScript("bash-completion-registered.sh")],
   expect: { stdout: ["complete -F _dotnet dotnet"] },
 };
 
 const zshCompletionRegistration: Exec = {
-  command: ["zsh", "-f", "-c", "autoload -Uz compinit; compinit -D; print -r -- ${_comps[dotnet]:-NONE}"],
+  command: ["zsh", "-f", verifyScript("zsh-completion-registered.sh")],
   expect: { stdout: ["_dotnet"] },
 };
 
 const installResidue: Exec = {
   command: [
-    "sh",
-    "-c",
-    "test ! -e /opt/dotnet/metadata && test ! -e /root/.dotnet && test ! -e /root/.local/share/NuGet && test ! -e /root/.nuget && echo clean",
+    verifyScript("install-residue.sh"),
+    "/opt/dotnet/metadata",
+    "/root/.dotnet",
+    "/root/.local/share/NuGet",
+    "/root/.nuget",
   ],
   expect: { stdout: ["clean"] },
 };
 
 const tmpPreserved: Exec = {
-  command: ["sh", "-c", '[ "$(stat -c %a /tmp)" = 1777 ] && echo preserved'],
+  command: [verifyScript("tmp-preserved.sh")],
   expect: { stdout: ["preserved"] },
 };
 
@@ -147,15 +145,11 @@ const sdkVariants: readonly ScenarioVariantDefinition[] = [
     skipWorkloadIntegrityCheck: false,
     execs: [
       {
-        command: [
-          "bash",
-          "-lc",
-          "grep -qxF 'export DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK=true' /etc/profile.d/dotnet.sh",
-        ],
+        command: [verifyScript("integrity-opt-out.sh")],
         expect: { stdout: [] },
       },
       {
-        command: ["bash", "-lc", "dotnet nuget locals all --list > /dev/null"],
+        command: [verifyScript("nuget-locals.sh")],
         env: { XDG_DATA_HOME: "/tmp/notice-xdg" },
         expect: { stdout: [] },
       },

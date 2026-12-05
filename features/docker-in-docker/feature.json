@@ -1,0 +1,6 @@
+{
+  "id": "docker-in-docker",
+  "name": "Docker in Docker",
+  "description": "Runs a Docker daemon inside the container.",
+  "image": "ghcr.io/devcontainer-config/features/docker-in-docker"
+}

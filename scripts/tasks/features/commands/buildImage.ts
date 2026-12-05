@@ -47,7 +47,7 @@ export const buildImage = async (args: string[]): Promise<void> => {
     );
   }
   const featureBinaries: Partial<Record<DockerArch, string>> = {};
-  if (feature.stage(component, key).binary) {
+  if ((await feature.stage(component, key)).binary) {
     featureBinaries[arch] = await requireBinary(feature).ensure(ridFor(arch), values.force);
   }
   const context = await assembleBuildContext(feature, component, key, [arch], featureBinaries);

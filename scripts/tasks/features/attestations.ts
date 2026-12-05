@@ -1,14 +1,10 @@
 // spell-checker:ignore tlog
-import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
-import type { Bundle, BundleVerifier } from "sigstore";
-import { createVerifier } from "sigstore";
+import type { Bundle } from "sigstore";
 import { z } from "zod";
 
 import { githubApiHeaders } from "./github.js";
+import type { BundlePolicy } from "./sigstore.js";
+import { bundleSchema, createBundleVerifiers, escapeRegExp, messageOf, statementOf } from "./sigstore.js";
 import { uncompress } from "./snappy.js";
 
 const releasePredicateType = "https://in-toto.io/attestation/release/v0.2";
@@ -17,11 +13,6 @@ const releaseIdentity = "https://dotcom.releases.github.com";
 const githubActionsIssuer = "https://token.actions.githubusercontent.com";
 const releaseMirrorURL = "https://tuf-repo.github.com";
 const slsaMirrorURL = "https://tuf-repo-cdn.sigstore.dev";
-
-const bundleSchema = z.looseObject({
-  mediaType: z.string(),
-  dsseEnvelope: z.looseObject({ payload: z.string(), payloadType: z.string() }),
-});
 
 const attestationEntrySchema = z.looseObject({ bundle_url: z.string() });
 
@@ -45,24 +36,16 @@ const slsaStatementSchema = z.looseObject({
 type AttestationEntry = z.infer<typeof attestationEntrySchema>;
 type ReleaseStatement = z.infer<typeof releaseStatementSchema>;
 
-interface Policy {
-  mirrorURL: string;
-  identity: string;
-  issuer?: string;
-  tlogThreshold?: number;
-  ctLogThreshold?: number;
-}
-
-const releasePolicy: Policy = {
+const releasePolicy: BundlePolicy = {
   mirrorURL: releaseMirrorURL,
-  identity: releaseIdentity,
+  identityPattern: escapeRegExp(releaseIdentity),
   tlogThreshold: 0,
   ctLogThreshold: 0,
 };
 
-const slsaPolicy = (identity: string): Policy => ({
+const slsaPolicy = (identity: string): BundlePolicy => ({
   mirrorURL: slsaMirrorURL,
-  identity,
+  identityPattern: escapeRegExp(identity),
   issuer: githubActionsIssuer,
 });
 
@@ -80,12 +63,8 @@ export interface Attestations {
   [Symbol.asyncDispose](): Promise<void>;
 }
 
-const escapeRegExp = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-
 const describe = (target: AttestationTarget, predicateType: string): string =>
   `${target.repository} sha256:${target.sha256} ${predicateType}`;
-
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 const assetName = (url: string): string => {
   const name = new URL(url).pathname.split("/").at(-1);
@@ -93,18 +72,6 @@ const assetName = (url: string): string => {
     throw new Error(`${url}: the URL carries no file name`);
   }
   return decodeURIComponent(name);
-};
-
-const statementOf = (bundle: Bundle, source: string): unknown => {
-  const envelope = bundle.dsseEnvelope;
-  if (envelope === undefined) {
-    throw new Error(`${source}: the bundle has no DSSE envelope`);
-  }
-  try {
-    return JSON.parse(Buffer.from(envelope.payload, "base64").toString("utf8")) as unknown;
-  } catch (error) {
-    throw new Error(`${source}: the DSSE payload is not JSON: ${messageOf(error)}`, { cause: error });
-  }
 };
 
 const bundleOf = async (entry: AttestationEntry, source: string, index: number): Promise<Bundle> => {
@@ -143,47 +110,7 @@ const assertReleaseClaims = (statement: ReleaseStatement, target: AttestationTar
 };
 
 export const createAttestations = async (): Promise<Attestations> => {
-  const cachePath = await mkdtemp(path.join(tmpdir(), "devcontainer-attestations-"));
-  const verifiers = new Map<string, Promise<BundleVerifier>>();
-
-  const anchorOf = async (policy: Policy, key: string): Promise<string> => {
-    const url = `${policy.mirrorURL}/1.root.json`;
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(`GET ${url} → HTTP ${response.status}`);
-    }
-    const anchorPath = path.join(cachePath, "anchors", `${createHash("sha256").update(key).digest("hex")}.json`);
-    await mkdir(path.dirname(anchorPath), { recursive: true });
-    await writeFile(anchorPath, new Uint8Array(await response.arrayBuffer()));
-    return anchorPath;
-  };
-
-  const verifierFor = (policy: Policy): Promise<BundleVerifier> => {
-    const key = JSON.stringify([
-      policy.mirrorURL,
-      policy.identity,
-      policy.issuer,
-      policy.tlogThreshold,
-      policy.ctLogThreshold,
-    ]);
-    let verifier = verifiers.get(key);
-    if (verifier === undefined) {
-      verifier = (async () => {
-        const anchorPath = await anchorOf(policy, key);
-        return createVerifier({
-          tufMirrorURL: policy.mirrorURL,
-          tufRootPath: anchorPath,
-          tufCachePath: cachePath,
-          certificateIdentityURI: `^${escapeRegExp(policy.identity)}$`,
-          ...(policy.issuer === undefined ? {} : { certificateIssuer: policy.issuer }),
-          ...(policy.tlogThreshold === undefined ? {} : { tlogThreshold: policy.tlogThreshold }),
-          ...(policy.ctLogThreshold === undefined ? {} : { ctLogThreshold: policy.ctLogThreshold }),
-        });
-      })();
-      verifiers.set(key, verifier);
-    }
-    return verifier;
-  };
+  const verifiers = await createBundleVerifiers();
 
   const verify = async (target: AttestationTarget): Promise<void> => {
     const url = `https://api.github.com/repos/${target.repository}/attestations/sha256:${target.sha256}`;
@@ -211,7 +138,7 @@ export const createAttestations = async (): Promise<Attestations> => {
           throw new Error(`${source}: ${z.prettifyError(statement.error)}`);
         }
         try {
-          await Promise.resolve((await verifierFor(releasePolicy)).verify(bundle));
+          await verifiers.verify(bundle, releasePolicy);
         } catch (error) {
           throw new Error(`${source}: verification failed: ${messageOf(error)}`, { cause: error });
         }
@@ -224,7 +151,7 @@ export const createAttestations = async (): Promise<Attestations> => {
           throw new Error(`${source}: ${z.prettifyError(statement.error)}`);
         }
         try {
-          await Promise.resolve((await verifierFor(slsaPolicy(target.identity))).verify(bundle));
+          await verifiers.verify(bundle, slsaPolicy(target.identity));
         } catch (error) {
           throw new Error(`${source}: verification failed: ${messageOf(error)}`, { cause: error });
         }
@@ -244,8 +171,8 @@ export const createAttestations = async (): Promise<Attestations> => {
 
   return {
     verify,
-    async [Symbol.asyncDispose]() {
-      await rm(cachePath, { recursive: true, force: true });
+    [Symbol.asyncDispose]: async () => {
+      await verifiers[Symbol.asyncDispose]();
     },
   };
 };

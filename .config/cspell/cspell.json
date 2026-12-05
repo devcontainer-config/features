@@ -41,6 +41,23 @@
     "libstdc",
     "noproxy",
     "pgrep",
-    "varint"
+    "varint",
+    "dockereng",
+    "getent",
+    "libexec",
+    "mksh",
+    "moby",
+    "mountpoint",
+    "netfilter",
+    "nftables",
+    "overlayfs",
+    "pids",
+    "procs",
+    "rshared",
+    "securityfs",
+    "tlog",
+    "usermod",
+    "fulcio",
+    "oids"
   ]
 }

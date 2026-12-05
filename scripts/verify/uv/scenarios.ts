@@ -9,6 +9,7 @@ import { selectionSchema } from "../arguments.js";
 import type { ComponentImage, TestImage, Workspace } from "../lifecycle.js";
 import { lifecycle } from "../lifecycle.js";
 import type { Exec, Scenario, ScenarioVariant } from "../run.js";
+import { verifyScript } from "../run.js";
 import type { Selection, SelectionTarget } from "./selection.js";
 import { previousOf } from "./selection.js";
 import { staging } from "./staging.js";
@@ -87,13 +88,13 @@ const pythonExecutable = (selection: Selection, pythonVersion: string): string =
 const pythonListLine = (selection: Selection, pythonVersion: string): string =>
   `${pythonKey(selection, pythonVersion)} ${pythonMinorDir(selection, pythonVersion)}/bin/python${minorOf(pythonVersion)}`;
 
-const linkTarget = (name: string, target: string): Exec => ({
-  command: ["sh", "-c", `readlink -f "$XDG_BIN_HOME/${name}"`],
+const linkTarget = (binHome: string, name: string, target: string): Exec => ({
+  command: ["readlink", "-f", posix.join(binHome, name)],
   expect: { stdout: [target] },
 });
 
-const linkVersion = (name: string, pythonVersion: string): Exec => ({
-  command: ["sh", "-c", `"$XDG_BIN_HOME/${name}" -V`],
+const linkVersion = (binHome: string, name: string, pythonVersion: string): Exec => ({
+  command: [posix.join(binHome, name), "-V"],
   expect: { stdout: [`Python ${pythonVersion}`] },
 });
 
@@ -110,7 +111,7 @@ const binariesExecs = (selection: Selection): Exec[] => [
   { command: ["uv", "--version"], expect: { stdout: [`uv ${selection.uv.key} (${selection.muslTriple})`] } },
   { command: ["uvx", "--version"], expect: { stdout: [`uvx ${selection.uv.key} (${selection.muslTriple})`] } },
   {
-    command: ["sh", "-c", "command -v uv; command -v uvx"],
+    command: [verifyScript("command-path.sh")],
     expect: { stdout: ["/usr/local/bin/uv", "/usr/local/bin/uvx"] },
   },
   {
@@ -122,12 +123,12 @@ const binariesExecs = (selection: Selection): Exec[] => [
     expect: { stdout: ["755", "755"] },
   },
   {
-    command: ["sh", "-c", `for file in ${completionFiles.join(" ")}; do test -s "$file" || exit 1; done; echo present`],
+    command: [verifyScript("files-present.sh"), ...completionFiles],
     expect: { stdout: ["present"] },
   },
 ];
 
-const pythonExecs = (selection: Selection): Exec[] => {
+const pythonExecs = (selection: Selection, binHome: string): Exec[] => {
   const pythonVersion = selection.python.pythonVersion;
   return [
     { command: ["cat", `${featureDir}/default-python`], expect: { stdout: [pythonVersion] } },
@@ -135,10 +136,10 @@ const pythonExecs = (selection: Selection): Exec[] => {
       command: ["uv", "python", "list", "--only-installed"],
       expect: { stdout: [pythonListLine(selection, pythonVersion)], fields: true },
     },
-    linkTarget("python", pythonExecutable(selection, pythonVersion)),
-    linkTarget("python3", pythonExecutable(selection, pythonVersion)),
-    linkTarget(`python${minorOf(pythonVersion)}`, pythonExecutable(selection, pythonVersion)),
-    linkVersion("python", pythonVersion),
+    linkTarget(binHome, "python", pythonExecutable(selection, pythonVersion)),
+    linkTarget(binHome, "python3", pythonExecutable(selection, pythonVersion)),
+    linkTarget(binHome, `python${minorOf(pythonVersion)}`, pythonExecutable(selection, pythonVersion)),
+    linkVersion(binHome, "python", pythonVersion),
     {
       command: ["uv", "run", "-q", "--no-project", "--python", pythonVersion, "python", "-V"],
       expect: { stdout: [`Python ${pythonVersion}`] },
@@ -148,7 +149,7 @@ const pythonExecs = (selection: Selection): Exec[] => {
   ];
 };
 
-const pythonRestartExecs = (selection: Selection): Exec[] => {
+const pythonRestartExecs = (selection: Selection, binHome: string): Exec[] => {
   const pythonVersion = selection.python.pythonVersion;
   return [
     { command: ["cat", `${featureDir}/default-python`], expect: { stdout: [pythonVersion] } },
@@ -156,14 +157,14 @@ const pythonRestartExecs = (selection: Selection): Exec[] => {
       command: ["uv", "python", "list", "--only-installed"],
       expect: { stdout: [pythonListLine(selection, pythonVersion)], fields: true },
     },
-    linkTarget("python", pythonExecutable(selection, pythonVersion)),
-    linkTarget("python3", pythonExecutable(selection, pythonVersion)),
-    linkTarget(`python${minorOf(pythonVersion)}`, pythonExecutable(selection, pythonVersion)),
-    linkVersion("python", pythonVersion),
+    linkTarget(binHome, "python", pythonExecutable(selection, pythonVersion)),
+    linkTarget(binHome, "python3", pythonExecutable(selection, pythonVersion)),
+    linkTarget(binHome, `python${minorOf(pythonVersion)}`, pythonExecutable(selection, pythonVersion)),
+    linkVersion(binHome, "python", pythonVersion),
   ];
 };
 
-const multiExecs = (selection: Selection): Exec[] => {
+const multiExecs = (selection: Selection, binHome: string): Exec[] => {
   const latest = selection.python.pythonVersion;
   const previous = previousOf(selection).pythonVersion;
   return [
@@ -171,25 +172,25 @@ const multiExecs = (selection: Selection): Exec[] => {
       command: ["uv", "python", "list", "--only-installed"],
       expect: { stdout: [pythonListLine(selection, latest), pythonListLine(selection, previous)], fields: true },
     },
-    linkTarget(`python${minorOf(latest)}`, pythonExecutable(selection, latest)),
-    linkTarget(`python${minorOf(previous)}`, pythonExecutable(selection, previous)),
+    linkTarget(binHome, `python${minorOf(latest)}`, pythonExecutable(selection, latest)),
+    linkTarget(binHome, `python${minorOf(previous)}`, pythonExecutable(selection, previous)),
     {
-      command: ["sh", "-c", 'test ! -e "$XDG_BIN_HOME/python" && test ! -e "$XDG_BIN_HOME/python3" && echo absent'],
+      command: [verifyScript("files-absent.sh"), posix.join(binHome, "python"), posix.join(binHome, "python3")],
       expect: { stdout: ["absent"] },
     },
   ];
 };
 
-const downloadExecs = (selection: Selection): Exec[] => {
+const downloadExecs = (selection: Selection, binHome: string): Exec[] => {
   const pythonVersion = previousOf(selection).pythonVersion;
   return [
     {
       command: ["uv", "python", "list", "--only-installed"],
       expect: { stdout: [pythonListLine(selection, pythonVersion)], fields: true },
     },
-    linkTarget("python", pythonExecutable(selection, pythonVersion)),
-    linkTarget("python3", pythonExecutable(selection, pythonVersion)),
-    linkVersion("python", pythonVersion),
+    linkTarget(binHome, "python", pythonExecutable(selection, pythonVersion)),
+    linkTarget(binHome, "python3", pythonExecutable(selection, pythonVersion)),
+    linkVersion(binHome, "python", pythonVersion),
     {
       command: ["uv", "run", "-q", "--no-project", "--python", pythonVersion, "python", "-V"],
       expect: { stdout: [`Python ${pythonVersion}`] },
@@ -197,7 +198,7 @@ const downloadExecs = (selection: Selection): Exec[] => {
   ];
 };
 
-const smokeExecs = (selection: Selection, component: Component): Exec[] => {
+const smokeExecs = (selection: Selection, component: Component, binHome: string): Exec[] => {
   const execs: Exec[] = [
     { command: ["uv", "--version"], expect: { stdout: [`uv ${selection.uv.key} (${selection.muslTriple})`] } },
     { command: ["uv", "--help"], expect: { exitCode: 0 } },
@@ -205,7 +206,7 @@ const smokeExecs = (selection: Selection, component: Component): Exec[] => {
   if (component === "python") {
     const pythonVersion = selection.python.pythonVersion;
     execs.push(
-      { command: ["sh", "-c", '"$XDG_BIN_HOME/python" -V'], expect: { stdout: [`Python ${pythonVersion}`] } },
+      { command: [posix.join(binHome, "python"), "-V"], expect: { stdout: [`Python ${pythonVersion}`] } },
       {
         command: ["uv", "python", "list", "--only-installed"],
         expect: { stdout: [pythonListLine(selection, pythonVersion)], fields: true },
@@ -234,7 +235,8 @@ const malformedVariant = (selection: Selection, root: string): ScenarioVariant =
 
 const createScenario = async (name: ScenarioName, context: ScenarioContext): Promise<Scenario> => {
   const { selection, target, root, workspace, force } = context;
-  const remoteEnv = { XDG_BIN_HOME: posix.join(workspace.containerPath, ".bin") };
+  const binHome = posix.join(workspace.containerPath, ".bin");
+  const remoteEnv = { XDG_BIN_HOME: binHome };
   switch (name) {
     case "binaries": {
       const image = testImage(name, "test-image.Dockerfile", [["UV_IMAGE_REF", selection.uv]]);
@@ -256,8 +258,8 @@ const createScenario = async (name: ScenarioName, context: ScenarioContext): Pro
         name,
         workspace,
         testImage: await optionsImage(name, root, image, { defaultPythonVersion: selection.python.pythonVersion }),
-        execs: pythonExecs(selection),
-        restart: pythonRestartExecs(selection),
+        execs: pythonExecs(selection, binHome),
+        restart: pythonRestartExecs(selection, binHome),
         remoteEnv,
       };
     }
@@ -270,7 +272,7 @@ const createScenario = async (name: ScenarioName, context: ScenarioContext): Pro
           ["UV_PYTHON_LATEST_IMAGE_REF", selection.python],
           ["UV_PYTHON_PREVIOUS_IMAGE_REF", previousOf(selection)],
         ]),
-        execs: multiExecs(selection),
+        execs: multiExecs(selection, binHome),
         remoteEnv,
       };
     case "smoke": {
@@ -287,7 +289,7 @@ const createScenario = async (name: ScenarioName, context: ScenarioContext): Pro
         name,
         workspace,
         testImage: await optionsImage(`smoke-${target.component}`, root, image, options),
-        execs: smokeExecs(selection, target.component),
+        execs: smokeExecs(selection, target.component, binHome),
         remoteEnv,
       };
     }
@@ -299,7 +301,7 @@ const createScenario = async (name: ScenarioName, context: ScenarioContext): Pro
         testImage: await optionsImage(name, root, image, {
           defaultPythonVersion: minorOf(previousOf(selection).pythonVersion),
         }),
-        execs: downloadExecs(selection),
+        execs: downloadExecs(selection, binHome),
         remoteEnv: {
           ...remoteEnv,
           UV_PYTHON_INSTALL_MIRROR: `file://${workspace.containerPath}/mirror`,

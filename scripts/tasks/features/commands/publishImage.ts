@@ -30,7 +30,7 @@ export const publishImage = async (args: string[]): Promise<void> => {
   const channel = values.channel;
   const prefix = await resolvePrefix(values.prefix);
   const entry = imageEntry(feature, await feature.document(), prefix, channel, { component, key });
-  const featureBinaries = feature.stage(component, key).binary
+  const featureBinaries = (await feature.stage(component, key)).binary
     ? await resolveFeatureBinaries(feature, values["install-dir"])
     : {};
   for (const arch of dockerArchOptions) {

@@ -44,7 +44,7 @@ const versionOf = (tag: string): { version: string; number: Version } | undefine
   return { version: match[0].replace(/^v/u, ""), number: [Number(major), Number(minor), Number(patch)] };
 };
 
-const compare = (left: Version, right: Version): number => {
+export const compareVersions = (left: Version, right: Version): number => {
   for (const [index, part] of left.entries()) {
     if (part !== right[index]) {
       return part - right[index];
@@ -80,7 +80,7 @@ export const trackedRelease = async (repository: string, minimum?: Version): Pro
       return [];
     }
     const parsed = versionOf(release.tag_name);
-    if (parsed === undefined || (minimum !== undefined && compare(parsed.number, minimum) < 0)) {
+    if (parsed === undefined || (minimum !== undefined && compareVersions(parsed.number, minimum) < 0)) {
       return [];
     }
     return [
@@ -98,7 +98,9 @@ export const trackedRelease = async (repository: string, minimum?: Version): Pro
     const limit = minimum === undefined ? "" : ` at or above ${minimum.join(".")}`;
     throw new Error(`No stable release of ${repository}${limit}`);
   }
-  return candidates.reduce((best, candidate) => (compare(candidate.number, best.number) > 0 ? candidate : best));
+  return candidates.reduce((best, candidate) =>
+    compareVersions(candidate.number, best.number) > 0 ? candidate : best,
+  );
 };
 
 // The url and sha256 digest of the one release asset named `name`.
@@ -115,7 +117,9 @@ export const artifactOf = (release: TrackedRelease, name: string): { url: string
   return { url: asset.url, sha256: match[1] };
 };
 
-export const versionAliases = (release: TrackedRelease): string[] => {
-  const [major, minor] = release.number;
+export const versionAliasesOf = (version: Version): string[] => {
+  const [major, minor] = version;
   return [`${major}.${minor}`, `${major}`, "latest"];
 };
+
+export const versionAliases = (release: TrackedRelease): string[] => versionAliasesOf(release.number);

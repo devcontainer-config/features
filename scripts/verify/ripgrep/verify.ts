@@ -5,7 +5,7 @@ import { z } from "zod";
 import { parseVerifyArguments, selectionSchema } from "../arguments.js";
 import { lifecycle } from "../lifecycle.js";
 import type { Exec } from "../run.js";
-import { runSuite } from "../run.js";
+import { runSuite, verifyScript } from "../run.js";
 import { selection } from "./selection.js";
 
 const names = ["default", "smoke"] as const;
@@ -33,15 +33,15 @@ const installedFiles = [
 
 const defaultExecs = (version: string): Exec[] => [
   {
-    command: ["sh", "-c", "rg --version | awk 'NR == 1 { print $1, $2 }'"],
+    command: [verifyScript("version.sh")],
     expect: { stdout: [`ripgrep ${version}`] },
   },
   {
-    command: ["sh", "-c", "rg --version | grep -Fx 'features:+pcre2'"],
+    command: [verifyScript("pcre2.sh")],
     expect: { stdout: ["features:+pcre2"] },
   },
   {
-    command: ["sh", "-c", "command -v rg"],
+    command: [verifyScript("command-path.sh")],
     expect: { stdout: ["/usr/local/bin/rg"] },
   },
   {
@@ -49,26 +49,22 @@ const defaultExecs = (version: string): Exec[] => [
     expect: { stdout: ["/opt/devcontainer-config/features/ripgrep/rg"] },
   },
   {
-    command: ["sh", "-c", "printf 'alpha\\nbeta\\n' | rg beta"],
+    command: [verifyScript("search.sh")],
     expect: { stdout: ["beta"] },
   },
   {
-    command: [
-      "sh",
-      "-c",
-      `for file in ${installedFiles.join(" ")}; do test -s "$file" || { echo "missing $file"; exit 1; }; done; echo present`,
-    ],
+    command: [verifyScript("files-present.sh"), ...installedFiles],
     expect: { stdout: ["present"] },
   },
 ];
 
 const smokeExecs = (version: string): Exec[] => [
   {
-    command: ["sh", "-c", "rg --version | awk 'NR == 1 { print $1, $2 }'"],
+    command: [verifyScript("version.sh")],
     expect: { stdout: [`ripgrep ${version}`] },
   },
   {
-    command: ["sh", "-c", "rg --version | grep -Fx 'features:+pcre2'"],
+    command: [verifyScript("pcre2.sh")],
     expect: { stdout: ["features:+pcre2"] },
   },
   { command: ["rg", "--help"], expect: { exitCode: 0 } },

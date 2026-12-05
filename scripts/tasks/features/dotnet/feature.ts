@@ -25,7 +25,7 @@ export const dotnet: Feature = {
   repository: (component) => `dotnet/${componentSchema.parse(component)}`,
   stage: (component, key): FeatureStage => {
     componentSchema.parse(component);
-    return { subdir: [component, key], files: ["install"], binary: true };
+    return { placements: [{ component, key, subdir: [component, key] }], files: ["install"], binary: true };
   },
   payload: {
     ensure: async (component, key, arch, force) => ensurePayload(componentSchema.parse(component), key, arch, force),

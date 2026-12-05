@@ -12,8 +12,6 @@ export const documentOf = (config: FeatureConfig): ConfigDocument => ({
   namespaces: [{ name: component, versions: config.versions, aliases: config.aliases }],
 });
 
-const stage: FeatureStage = { subdir: [], files: ["install"], binary: false };
-
 export const githubCli: Feature = {
   id: "github-cli",
   configPath,
@@ -22,7 +20,11 @@ export const githubCli: Feature = {
   parseDocument: (text, source) => documentOf(parseConfig(text, source)),
   generateConfig,
   repository: () => "github-cli",
-  stage: () => stage,
+  stage: (component, key): FeatureStage => ({
+    placements: [{ component, key, subdir: [] }],
+    files: ["install"],
+    binary: false,
+  }),
   payload: {
     ensure: async (_component, key, arch, force) => ensurePayload(await loadSection(key), arch, force),
     present: async (_component, key, arch) => payloadPresent(derive(await loadSection(key), arch)),

@@ -7,6 +7,7 @@ import { selectionSchema } from "../arguments.js";
 import type { TestImage, TestImageFile, Workspace } from "../lifecycle.js";
 import { lifecycle } from "../lifecycle.js";
 import type { Exec, Scenario, ScenarioVariant } from "../run.js";
+import { verifyScript } from "../run.js";
 import type { Selection, SelectionTarget } from "./selection.js";
 
 const names = ["default", "password", "socket", "args", "smoke"] as const;
@@ -22,7 +23,7 @@ const testImagePrefix = "features-verify-code-server";
 const featureDir = "/opt/devcontainer-config/features/code-server";
 const installedDir = `${featureDir}/code-server`;
 const nodePath = `${installedDir}/lib/node`;
-const postStart = "/opt/devcontainer-config/features-run postStart";
+const postStart = ["/opt/devcontainer-config/features-run", "postStart"] as const;
 
 interface ScenarioContext {
   selection: Selection;
@@ -48,29 +49,18 @@ const optionsImage = async (name: string, root: string, selection: Selection, op
   return testImageOf(name, selection, [{ name: "options.json", source }]);
 };
 
-const healthCheck = (selection: Selection, url: string, socketPath?: string): Exec => {
-  const target = socketPath === undefined ? `"${url}"` : `--unix-socket "${socketPath}" "${url}"`;
-  const script = [
-    "deadline=$(( $(date +%s) + 30 ))",
-    'while [ "$(date +%s)" -lt "$deadline" ]; do',
-    `  status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 1 --noproxy '*' ${target} || true)`,
-    '  if [ "$status" = 200 ]; then echo "$status"; exit 0; fi',
-    "  sleep 0.1",
-    "done",
-    'echo "last status: $status"',
-    `tail -n 50 "${selection.logPath}"`,
-    "exit 1",
-  ].join("\n");
-  return { command: ["sh", "-c", script], expect: { stdout: ["200"] } };
-};
+const healthCheck = (selection: Selection, url: string, socketPath?: string): Exec => ({
+  command: [verifyScript("health-check.sh"), selection.logPath, url, ...(socketPath === undefined ? [] : [socketPath])],
+  expect: { stdout: ["200"] },
+});
 
 const version = (key: string): Exec => ({
-  command: ["sh", "-c", "code-server --version | awk 'NR == 1 { print $1 }'"],
+  command: [verifyScript("version.sh")],
   expect: { stdout: [key] },
 });
 
 const installed = (): readonly Exec[] => [
-  { command: ["sh", "-c", "command -v code-server"], expect: { stdout: ["/usr/local/bin/code-server"] } },
+  { command: [verifyScript("command-path.sh"), "code-server"], expect: { stdout: ["/usr/local/bin/code-server"] } },
   {
     command: ["readlink", "-f", "/usr/local/bin/code-server"],
     expect: { stdout: [`${installedDir}/bin/code-server`] },
@@ -78,60 +68,32 @@ const installed = (): readonly Exec[] => [
 ];
 
 const logLine = (selection: Selection, line: string): Exec => ({
-  command: ["sh", "-c", `grep -Fq -- '${line}' "${selection.logPath}"`],
+  command: [verifyScript("log-contains.sh"), selection.logPath, line],
   expect: { stdout: [] },
 });
 
 const logCount = (selection: Selection, text: string, count: number): Exec => ({
-  command: ["sh", "-c", `grep -Fc -- '${text}' "${selection.logPath}"`],
+  command: [verifyScript("log-count.sh"), selection.logPath, text],
   expect: { stdout: [String(count)] },
 });
 
 const processUser = (selection: Selection): Exec => ({
-  command: ["sh", "-c", `pid=$(cat "${selection.pidPath}"); ps -o user= -p "$pid"`],
+  command: [verifyScript("process-user.sh"), selection.pidPath],
   expect: { stdout: ["verify"], fields: true },
 });
 
 const processCount = (): Exec => ({
-  command: ["sh", "-c", `pgrep -P 1 -c -f '^${nodePath} '`],
+  command: [verifyScript("process-count.sh"), nodePath],
   expect: { stdout: ["1"] },
 });
 
 const reused = (selection: Selection): Exec => ({
-  command: [
-    "sh",
-    "-c",
-    [
-      `pid=$(cat "${selection.pidPath}")`,
-      "output=$(mktemp)",
-      `if ! ${postStart} > "$output" 2>&1; then`,
-      '  cat "$output"',
-      "  exit 1",
-      "fi",
-      'rm -f "$output"',
-      `now=$(cat "${selection.pidPath}")`,
-      'if [ "$pid" != "$now" ]; then echo "pid changed from $pid to $now"; exit 1; fi',
-      `count=$(pgrep -P 1 -c -f '^${nodePath} ')`,
-      'if [ "$count" != 1 ]; then echo "process count: $count"; exit 1; fi',
-      "echo reused",
-    ].join("\n"),
-  ],
+  command: [verifyScript("reuse.sh"), selection.pidPath, nodePath, ...postStart],
   expect: { stdout: ["reused"] },
 });
 
 const stopped = (selection: Selection, socketPath: string): Exec => ({
-  command: [
-    "sh",
-    "-c",
-    [
-      `pid=$(cat "${selection.pidPath}")`,
-      'kill "$pid"',
-      "deadline=$(( $(date +%s) + 10 ))",
-      `while [ -e "${socketPath}" ] && [ "$(date +%s)" -lt "$deadline" ]; do sleep 0.05; done`,
-      `if [ -e "${socketPath}" ]; then echo "socket still present"; exit 1; fi`,
-      "echo removed",
-    ].join("\n"),
-  ],
+  command: [verifyScript("stop.sh"), selection.pidPath, socketPath],
   expect: { stdout: ["removed"] },
 });
 

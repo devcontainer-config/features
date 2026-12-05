@@ -11,3 +11,4 @@ FROM mcr.microsoft.com/devcontainers/base:debian
 COPY --from=uv /features/uv/ /opt/devcontainer-config/features/uv/
 COPY --from=latest /features/uv/ /opt/devcontainer-config/features/uv/
 COPY --from=previous /features/uv/ /opt/devcontainer-config/features/uv/
+COPY scripts/ /opt/devcontainer-config/verify/
