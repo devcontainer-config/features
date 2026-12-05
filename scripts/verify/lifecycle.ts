@@ -134,11 +134,12 @@ const provision = async (
   }
 };
 
-const buildTestImage = async (root: string, image: TestImage): Promise<void> => {
+const buildTestImage = async (root: string, image: TestImage, scriptsPath: string): Promise<void> => {
   const ctxPath = await mkdtemp(path.join(root, "ctx-"));
   for (const file of image.files ?? []) {
     await cp(file.source, path.join(ctxPath, file.name));
   }
+  await cp(scriptsPath, path.join(ctxPath, "scripts"), { recursive: true });
   await project$$`docker buildx build ${[
     "--network=none",
     "--load",
@@ -170,8 +171,27 @@ const buildContainer = async (workspace: Workspace): Promise<void> => {
   await project$$`devcontainer build ${["--workspace-folder", workspace.path]}`;
 };
 
+const containerIds = async (workspace: Workspace): Promise<string[]> => {
+  const filter = `label=devcontainer.config_file=${path.join(workspace.path, ".devcontainer/devcontainer.json")}`;
+  const { exitCode, stdout, stderr } =
+    await $$capture`docker ps -a ${[...["--filter", filter], ...["--format", "{{.ID}}"]]}`;
+  if (exitCode !== 0) {
+    throw new Error(`docker ps -a exited with code ${exitCode}: ${stderr.trim()}`);
+  }
+  return [...new Set(stdout.split("\n").filter(Boolean))];
+};
+
+const requireContainer = async (workspace: Workspace): Promise<string> => {
+  const ids = await containerIds(workspace);
+  const [container] = ids;
+  if (container === undefined || ids.length !== 1) {
+    throw new Error(`${workspace.path}: expected one devcontainer container, found ${ids.length}`);
+  }
+  return container;
+};
+
 const startContainer = async (workspace: Workspace): Promise<void> => {
-  await project$$`devcontainer up ${["--remove-existing-container", ...["--workspace-folder", workspace.path]]}`;
+  await project$$`devcontainer up ${["--workspace-folder", workspace.path]}`;
   if ((await workspaceImages(workspace)).length === 0) {
     throw new Error(
       `devcontainer up ${workspace.path}: no images matching ${workspaceImageName(workspace)}*; the devcontainer CLI folder image naming may have changed`,
@@ -179,13 +199,44 @@ const startContainer = async (workspace: Workspace): Promise<void> => {
   }
 };
 
+const restartContainer = async (workspace: Workspace): Promise<void> => {
+  const container = await requireContainer(workspace);
+  await project$$`docker stop ${container}`;
+  await project$$`devcontainer up ${["--workspace-folder", workspace.path]}`;
+  const restarted = await requireContainer(workspace);
+  if (restarted !== container) {
+    throw new Error(
+      `devcontainer up ${workspace.path}: the container ${container} was replaced by ${restarted}; a restart must start the same container`,
+    );
+  }
+};
+
+const shellInterpreters = new Set(["ash", "bash", "dash", "ksh", "mksh", "sh", "zsh"]);
+const shellFlags = new Set(["-f", "-l", "--login"]);
+
+const assertNoInlineShell = (command: readonly string[]): void => {
+  for (const [index, program] of command.entries()) {
+    if (!shellInterpreters.has(path.basename(program))) {
+      continue;
+    }
+    const rejected = command.slice(index + 1).find((argument) => argument.startsWith("-") && !shellFlags.has(argument));
+    if (rejected !== undefined) {
+      throw new Error(
+        `devcontainer exec ${command.join(" ")}: ${rejected} is not allowed after ${path.basename(program)}; inline shell scripts are forbidden; stage a .sh file into the test image and run it`,
+      );
+    }
+  }
+};
+
 const execInContainer = async (workspace: Workspace, command: Command): Promise<CommandResult> => {
+  assertNoInlineShell(command.command);
   const env = Object.entries(command.env ?? {}).flatMap(([name, value]) => ["--remote-env", `${name}=${value}`]);
   const result = await $$capture`devcontainer exec ${["--workspace-folder", workspace.path]} ${env} ${command.command}`;
   return { command: command.command, exitCode: result.exitCode, stdout: result.stdout, stderr: result.stderr };
 };
 
 const startInContainer = (workspace: Workspace, command: readonly string[]): StartedCommand => {
+  assertNoInlineShell(command);
   const child = $$capture`devcontainer exec ${["--workspace-folder", workspace.path]} ${command}`;
   const output: string[] = [];
   child.stdout?.on("data", (chunk: Buffer) => output.push(chunk.toString()));
@@ -215,9 +266,7 @@ const expectBuildFailure = async (workspace: Workspace, message: string): Promis
 };
 
 const removeContainer = async (workspace: Workspace): Promise<void> => {
-  const filter = `label=devcontainer.config_file=${path.join(workspace.path, ".devcontainer/devcontainer.json")}`;
-  const { stdout } = await $$docker`docker ps -a ${[...["--filter", filter], ...["--format", "{{.ID}}"]]}`;
-  const ids = [...new Set(stdout.split("\n").filter(Boolean))];
+  const ids = await containerIds(workspace);
   if (ids.length > 0) {
     await $$docker`docker rm --force ${ids}`;
   }
@@ -245,6 +294,7 @@ export const lifecycle = {
   workspaceAt,
   buildContainer,
   startContainer,
+  restartContainer,
   execInContainer,
   startInContainer,
   expectBuildFailure,

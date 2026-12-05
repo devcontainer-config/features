@@ -16,10 +16,13 @@ export interface Exec {
   expect: Expectation;
 }
 
+export const verifyScript = (name: string): string => `/opt/devcontainer-config/verify/${name}`;
+
 export interface ScenarioWorkspace {
   workspace: Workspace;
   testImage: TestImage;
   remoteEnv?: Readonly<Record<string, string>>;
+  runArgs?: readonly string[];
   stage?: (workspace: Workspace) => Promise<void>;
 }
 
@@ -46,8 +49,14 @@ const execAll = async (workspace: Workspace, execs: readonly Exec[]): Promise<vo
   }
 };
 
-const prepareWorkspace = async ({ workspace, testImage, remoteEnv, stage }: ScenarioWorkspace): Promise<void> => {
-  await lifecycle.createWorkspace(workspace, testImage.tag, { remoteEnv });
+const prepareWorkspace = async ({
+  workspace,
+  testImage,
+  remoteEnv,
+  runArgs,
+  stage,
+}: ScenarioWorkspace): Promise<void> => {
+  await lifecycle.createWorkspace(workspace, testImage.tag, { remoteEnv, runArgs });
   await stage?.(workspace);
 };
 
@@ -79,7 +88,7 @@ const runScenario = async (feature: string, scenario: Scenario): Promise<void> =
   }
   if (scenario.restart !== undefined) {
     console.log(`>>> verify ${feature}: scenario ${scenario.name} restart`);
-    await lifecycle.startContainer(scenario.workspace);
+    await lifecycle.restartContainer(scenario.workspace);
     await execAll(scenario.workspace, scenario.restart);
   }
   for (const variant of scenario.variants ?? []) {
@@ -106,8 +115,9 @@ export const runSuite = async (suite: Suite): Promise<void> => {
       suite,
     );
     console.log(`>>> verify ${suite.name}: test images`);
+    const scriptsPath = path.join(import.meta.dirname, suite.name, "scripts");
     for (const image of testImages.values()) {
-      await lifecycle.buildTestImage(tempPath.path, image);
+      await lifecycle.buildTestImage(tempPath.path, image, scriptsPath);
     }
     for (const scenario of scenarios) {
       await runScenario(suite.name, scenario);

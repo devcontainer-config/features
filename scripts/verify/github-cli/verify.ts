@@ -1,4 +1,3 @@
-// spell-checker:ignore compinit
 import path from "node:path";
 
 import { z } from "zod";
@@ -6,7 +5,7 @@ import { z } from "zod";
 import { parseVerifyArguments, selectionSchema, targetSchema } from "../arguments.js";
 import { lifecycle } from "../lifecycle.js";
 import type { Exec } from "../run.js";
-import { runSuite } from "../run.js";
+import { runSuite, verifyScript } from "../run.js";
 import { userInit } from "../userInit.js";
 import { selection } from "./selection.js";
 
@@ -28,27 +27,23 @@ const completionFiles = [
 ];
 
 const bashCompletionRegistration: Exec = {
-  command: [
-    "bash",
-    "-lc",
-    "source /usr/share/bash-completion/bash_completion; _completion_loader gh; complete -p gh >/dev/null && echo registered",
-  ],
-  expect: { stdout: ["registered"] },
+  command: ["bash", "-l", verifyScript("bash-completion-registered.sh")],
+  expect: { stdout: ["complete -o default -F __start_gh gh"] },
 };
 
 const zshCompletionRegistration: Exec = {
-  command: ["zsh", "-f", "-c", "autoload -Uz compinit; compinit -D; print -r -- ${_comps[gh]:-NONE}"],
+  command: ["zsh", "-f", verifyScript("zsh-completion-registered.sh")],
   expect: { stdout: ["_gh"] },
 };
 
 const defaultExecs = (version: string, residuePaths: readonly string[]): Exec[] => [
   {
-    command: ["sh", "-c", "gh --version | awk 'NR == 1 { print $1, $2, $3 }'"],
+    command: [verifyScript("version.sh")],
     expect: { stdout: [`gh version ${version}`] },
   },
   { command: ["gh", "--help"], expect: { exitCode: 0 } },
   {
-    command: ["sh", "-c", "command -v gh"],
+    command: [verifyScript("command-path.sh")],
     expect: { stdout: ["/usr/local/bin/gh"] },
   },
   {
@@ -57,43 +52,41 @@ const defaultExecs = (version: string, residuePaths: readonly string[]): Exec[] 
   },
   {
     command: [
-      "sh",
-      "-c",
-      `diff -r ${featureDir}/share/man/man1 /usr/local/share/man/man1 && cmp ${featureDir}/LICENSE /usr/local/share/doc/gh/LICENSE && echo copied`,
+      verifyScript("feature-copied.sh"),
+      `${featureDir}/share/man/man1`,
+      "/usr/local/share/man/man1",
+      `${featureDir}/LICENSE`,
+      "/usr/local/share/doc/gh/LICENSE",
     ],
     expect: { stdout: ["copied"] },
   },
   {
-    command: ["sh", "-c", `for file in ${completionFiles.join(" ")}; do test -s "$file" || exit 1; done; echo present`],
+    command: [verifyScript("files-present.sh"), ...completionFiles],
     expect: { stdout: ["present"] },
   },
   bashCompletionRegistration,
   zshCompletionRegistration,
   {
-    command: ["sh", "-c", "grep -qxF 'export GH_TELEMETRY=false' /etc/profile.d/gh.sh"],
+    command: [verifyScript("profile-line.sh")],
     expect: { stdout: [] },
   },
   {
-    command: ["bash", "-lc", 'printf "%s\\n" "${GH_TELEMETRY:-NONE}"'],
+    command: ["bash", "-l", verifyScript("telemetry-env.sh")],
     expect: { stdout: ["false"] },
   },
   {
-    command: [
-      "sh",
-      "-c",
-      `for target in ${residuePaths.join(" ")}; do test ! -e "$target" || { echo "residue $target"; exit 1; }; done; echo clean`,
-    ],
+    command: [verifyScript("residue-clean.sh"), ...residuePaths],
     expect: { stdout: ["clean"] },
   },
 ];
 
 const smokeExecs = (version: string): Exec[] => [
   {
-    command: ["sh", "-c", "gh --version | awk 'NR == 1 { print $1, $2, $3 }'"],
+    command: [verifyScript("version.sh")],
     expect: { stdout: [`gh version ${version}`] },
   },
   {
-    command: ["sh", "-c", "command -v gh"],
+    command: [verifyScript("command-path.sh")],
     expect: { stdout: ["/usr/local/bin/gh"] },
   },
   { command: ["gh", "--help"], expect: { exitCode: 0 } },

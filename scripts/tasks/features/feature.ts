@@ -1,8 +1,14 @@
 import type { DockerArch, Rid } from "./architecture.js";
 import type { ConfigDocument } from "./config.js";
 
-export interface FeatureStage {
+export interface FeaturePlacement {
+  component: string;
+  key: string;
   subdir: readonly string[];
+}
+
+export interface FeatureStage {
+  placements: readonly FeaturePlacement[];
   files: readonly string[];
   binary: boolean;
 }
@@ -15,7 +21,7 @@ export interface Feature {
   parseDocument(text: string, source: string): ConfigDocument;
   generateConfig(): Promise<void>;
   repository(component: string): string;
-  stage(component: string, key: string): FeatureStage;
+  stage(component: string, key: string): FeatureStage | Promise<FeatureStage>;
   payload: {
     ensure(component: string, key: string, arch: DockerArch, force: boolean): Promise<void>;
     present(component: string, key: string, arch: DockerArch): Promise<boolean>;

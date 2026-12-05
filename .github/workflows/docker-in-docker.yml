@@ -1,0 +1,27 @@
+name: "docker-in-docker"
+
+on:
+  pull_request:
+    paths:
+      - "features/docker-in-docker/config.json"
+  push:
+    branches:
+      - main
+    paths:
+      - "features/docker-in-docker/config.json"
+  workflow_dispatch:
+
+concurrency:
+  group: "docker-in-docker-${{ github.ref }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+    permissions:
+      contents: write
+      packages: write
+    with:
+      feature: docker-in-docker
+      binaries: true
+      scenarios: '["default", "restart", "workload"]'

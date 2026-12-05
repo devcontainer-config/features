@@ -11,3 +11,4 @@ FROM mcr.microsoft.com/devcontainers/base:debian
 COPY --from=sdk /features/dotnet/ /opt/devcontainer-config/features/dotnet/
 COPY --from=runtime /features/dotnet/ /opt/devcontainer-config/features/dotnet/
 COPY --from=aspnet /features/dotnet/ /opt/devcontainer-config/features/dotnet/
+COPY scripts/ /opt/devcontainer-config/verify/

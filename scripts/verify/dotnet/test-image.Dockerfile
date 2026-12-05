@@ -5,3 +5,4 @@ FROM ${DOTNET_IMAGE_REF} AS dotnet
 
 FROM mcr.microsoft.com/devcontainers/base:debian
 COPY --from=dotnet /features/dotnet/ /opt/devcontainer-config/features/dotnet/
+COPY scripts/ /opt/devcontainer-config/verify/

@@ -15,7 +15,7 @@ export const assembleBuildContext = async (
   arches: readonly DockerArch[],
   featureBinaries: Partial<Record<DockerArch, string>>,
 ): Promise<string> => {
-  const stage = feature.stage(component, key);
+  const stage = await feature.stage(component, key);
   const context = contextPath(feature.id, component, key);
   await rm(context, { recursive: true, force: true });
   await mkdir(path.join(context, "docker"), { recursive: true });
@@ -25,9 +25,11 @@ export const assembleBuildContext = async (
   );
   for (const arch of arches) {
     const stagedRoot = path.join(context, "linux", arch, "features", feature.id);
-    const staged = path.join(stagedRoot, ...stage.subdir);
-    await mkdir(staged, { recursive: true });
-    await linkTree(payloadPath(feature.id, component, key, arch), staged);
+    for (const placement of stage.placements) {
+      const staged = path.join(stagedRoot, ...placement.subdir);
+      await mkdir(staged, { recursive: true });
+      await linkTree(payloadPath(feature.id, placement.component, placement.key, arch), staged);
+    }
     for (const file of stage.files) {
       await copyFile(path.join(projectRoot, "features", feature.id, file), path.join(stagedRoot, file));
     }
