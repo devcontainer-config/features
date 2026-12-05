@@ -26,8 +26,7 @@
     // "ghcr.io/devcontainer-config/features/features": {},
     "./features/src/user-init": {},
     "./features/src/dot-config": {},
-    "./features/src/features": {},
-    "./features/src/unset-git-credential-helper": {}
+    "./features/src/features": {}
   },
   "customizations": {
     "vscode": {
