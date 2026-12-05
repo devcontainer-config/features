@@ -12,7 +12,7 @@ await waitForDocker();
 if (process.env.DEVCONTAINER_TEST) {
   // Run tests in a nested dev container with prebuilt features.
   const tag = "devcontainer";
-  await $$`docker build --tag ${tag} ${path.resolve(projectRoot, ".devcontainer")}`;
+  await $$`docker build --tag ${tag} ${path.resolve(projectRoot, ".devcontainer/features")}`;
   await $$`devcontainer features test ${[
     "--project-folder",
     path.resolve(projectRoot, ".devcontainer/features"),
