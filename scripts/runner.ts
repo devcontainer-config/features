@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { $ } from "execa";
 
+import { waitForDocker } from "@/scripts/docker.js";
 import { projectRoot } from "@/scripts/project.js";
 import { shellOptions } from "@/scripts/shell.js";
 
@@ -35,6 +36,7 @@ export const createDevContainerRunner = async (env: Record<string, string> = {})
   return {
     workspaceFolder: workspacePath,
     start: async ({ skipPostCreate = false } = {}) => {
+      await waitForDocker();
       await $$`devcontainer build --no-lockfile`;
       await $$`devcontainer up --no-lockfile --remove-existing-container ${skipPostCreate ? ["--skip-post-create"] : []} ${remoteEnv}`;
     },

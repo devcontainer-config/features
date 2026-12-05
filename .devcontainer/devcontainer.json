@@ -6,6 +6,7 @@
   "containerUser": "dev",
   "remoteUser": "dev",
   "overrideCommand": true,
+  "privileged": true,
   "workspaceFolder": "/workspaces/features",
   "mounts": [
     {
@@ -26,8 +27,7 @@
     "./features/src/user-init": {},
     "./features/src/dot-config": {},
     "./features/src/features": {},
-    "./features/src/unset-git-credential-helper": {},
-    "ghcr.io/devcontainers/features/docker-in-docker:4": {}
+    "./features/src/unset-git-credential-helper": {}
   },
   "customizations": {
     "vscode": {
