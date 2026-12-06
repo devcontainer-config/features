@@ -6,7 +6,7 @@ Install and setup image-based features.
 
 ```json
 "features": {
-    "ghcr.io/devcontainer-config/features/features:0": {}
+    "ghcr.io/devcontainer-config/features/features:1": {}
 }
 ```
 
