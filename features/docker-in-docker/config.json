@@ -3,65 +3,65 @@
   "components": {
     "engine": {
       "versions": {
-        "29.10.0": {
+        "29.10.1": {
           "linux-x64": {
-            "manifest": "sha256:ad405ce7656c829003918bec92ad468d9e4f9350802d134c76851e8c24c59378",
-            "sha256": "7c1ebadc65c716cdc6d35fc78759ed0e4317debf43c21dd12f066f2006999def"
+            "manifest": "sha256:4c29c63b8c37a2a9db594630efb43c578c97f5cad8a3f028e7c493c0ad56ddb9",
+            "sha256": "061642059fa7f2ed9b2f04a327a951cff4249585cf04b2661c2a6539197c9962"
           },
           "linux-arm64": {
-            "manifest": "sha256:fd87d8bb0bf43f2058d2e344a4e61356df750f6ca77e1195041fd2bde9888e51",
-            "sha256": "6e5159e8b5615e0c0c2954a2a1a2a12bc65f5d9b603595dba24a10cb367408cd"
+            "manifest": "sha256:c4dd5a2c896f58cd6047abd8936c9d49f83bd5f166060a137baaa2ac22f911db",
+            "sha256": "a38c8a9ef6d17bce07499bfd3a3688542274769dc3b4f75c06ea2705fe65053e"
           }
         }
       },
       "aliases": {
-        "29.10.0": ["29.10", "29", "latest"]
+        "29.10.1": ["29.10", "29", "latest"]
       }
     },
     "buildx": {
       "versions": {
-        "0.39.0": {
+        "0.39.1": {
           "linux-x64": {
-            "url": "https://github.com/docker/buildx/releases/download/v0.39.0/buildx-v0.39.0.linux-amd64",
-            "sha256": "5fb31a097304fbf6dd4038649a0decf32c2b9510e4047acd7d68b9d700c46194"
+            "url": "https://github.com/docker/buildx/releases/download/v0.39.1/buildx-v0.39.1.linux-amd64",
+            "sha256": "903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4"
           },
           "linux-arm64": {
-            "url": "https://github.com/docker/buildx/releases/download/v0.39.0/buildx-v0.39.0.linux-arm64",
-            "sha256": "722cdcdfdd6f3fb943fa1ba75102d057feb18ba72aab93b1b0a8cf2b2b48a25f"
+            "url": "https://github.com/docker/buildx/releases/download/v0.39.1/buildx-v0.39.1.linux-arm64",
+            "sha256": "05c88e0f9152825e609a1cdb391faf14d5f94d23d071eaecb87bae69d98da8b8"
           }
         }
       },
       "aliases": {
-        "0.39.0": ["0.39", "0", "latest"]
+        "0.39.1": ["0.39", "0", "latest"]
       }
     },
     "compose": {
       "versions": {
-        "5.8.0": {
+        "5.8.1": {
           "linux-x64": {
-            "url": "https://github.com/docker/compose/releases/download/v5.8.0/docker-compose-linux-x86_64",
-            "sha256": "b8840f5008c447f41fce0a57ae3adeab42c89b1eb6e6012524bcabbfb4ffbaf6"
+            "url": "https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-x86_64",
+            "sha256": "cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359"
           },
           "linux-arm64": {
-            "url": "https://github.com/docker/compose/releases/download/v5.8.0/docker-compose-linux-aarch64",
-            "sha256": "1a9c918b2fb49b9c87f0018c64b5abd0d30715155e98dc939779fbaee6c414d3"
+            "url": "https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-aarch64",
+            "sha256": "e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce"
           }
         }
       },
       "aliases": {
-        "5.8.0": ["5.8", "5", "latest"]
+        "5.8.1": ["5.8", "5", "latest"]
       }
     },
     "bundle": {
       "versions": {
-        "1.0.0": {
-          "engine": "29.10.0",
-          "buildx": "0.39.0",
-          "compose": "5.8.0"
+        "1.1.0": {
+          "engine": "29.10.1",
+          "buildx": "0.39.1",
+          "compose": "5.8.1"
         }
       },
       "aliases": {
-        "1.0.0": ["latest"]
+        "1.1.0": ["latest"]
       }
     }
   }
