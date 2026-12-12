@@ -49,22 +49,34 @@ const slsaPolicy = (identity: string): BundlePolicy => ({
   issuer: githubActionsIssuer,
 });
 
-export interface AttestationTarget {
+export interface AttestationSubject {
   repository: string;
   sha256: string;
   url: string;
-  tag: string;
-  purl: string;
-  identity: string;
+}
+
+// A statement the artifact must carry: its predicate type, the certificate policy its bundles must satisfy, and its claims.
+export interface AttestationRequirement {
+  predicateType: string;
+  policy: BundlePolicy;
+  assert(statement: unknown, subject: AttestationSubject, source: string): void;
 }
 
 export interface Attestations {
-  verify(target: AttestationTarget): Promise<void>;
+  // Every returned statement of a required predicate type must verify and satisfy the requirement, and each requirement
+  // must match at least one statement.
+  verify(subject: AttestationSubject, requirements: readonly AttestationRequirement[]): Promise<void>;
   [Symbol.asyncDispose](): Promise<void>;
 }
 
-const describe = (target: AttestationTarget, predicateType: string): string =>
-  `${target.repository} sha256:${target.sha256} ${predicateType}`;
+export interface ReleaseClaims {
+  repository: string;
+  tag: string;
+  purl: string;
+}
+
+const describe = (subject: AttestationSubject, predicateType: string): string =>
+  `${subject.repository} sha256:${subject.sha256} ${predicateType}`;
 
 const assetName = (url: string): string => {
   const name = new URL(url).pathname.split("/").at(-1);
@@ -92,28 +104,73 @@ const bundleOf = async (entry: AttestationEntry, source: string, index: number):
   }
 };
 
-const assertReleaseClaims = (statement: ReleaseStatement, target: AttestationTarget, source: string): void => {
+const assertReleaseClaims = (
+  statement: ReleaseStatement,
+  claims: ReleaseClaims,
+  subject: AttestationSubject,
+  source: string,
+): void => {
   const { predicate } = statement;
-  if (predicate.repository !== target.repository) {
-    throw new Error(`${source}: release repository ${predicate.repository} does not match ${target.repository}`);
+  if (predicate.repository !== claims.repository) {
+    throw new Error(`${source}: release repository ${predicate.repository} does not match ${claims.repository}`);
   }
-  if (predicate.tag !== target.tag) {
-    throw new Error(`${source}: release tag ${predicate.tag} does not match ${target.tag}`);
+  if (predicate.tag !== claims.tag) {
+    throw new Error(`${source}: release tag ${predicate.tag} does not match ${claims.tag}`);
   }
-  if (predicate.purl !== target.purl) {
-    throw new Error(`${source}: release purl ${predicate.purl} does not match ${target.purl}`);
+  if (predicate.purl !== claims.purl) {
+    throw new Error(`${source}: release purl ${predicate.purl} does not match ${claims.purl}`);
   }
-  const name = assetName(target.url);
-  if (!statement.subject.some((subject) => subject.name === name && subject.digest.sha256 === target.sha256)) {
-    throw new Error(`${source}: no subject names ${name} with sha256 ${target.sha256}`);
+  const name = assetName(subject.url);
+  if (!statement.subject.some((entry) => entry.name === name && entry.digest.sha256 === subject.sha256)) {
+    throw new Error(`${source}: no subject names ${name} with sha256 ${subject.sha256}`);
   }
 };
+
+export const releaseAttestation = (claims: ReleaseClaims): AttestationRequirement => ({
+  predicateType: releasePredicateType,
+  policy: releasePolicy,
+  assert: (statement, subject, source) => {
+    const parsed = releaseStatementSchema.safeParse(statement);
+    if (!parsed.success) {
+      throw new Error(`${source}: ${z.prettifyError(parsed.error)}`);
+    }
+    assertReleaseClaims(parsed.data, claims, subject, source);
+  },
+});
+
+export const slsaProvenance = (identity: string): AttestationRequirement => ({
+  predicateType: slsaPredicateType,
+  policy: slsaPolicy(identity),
+  assert: (statement, subject, source) => {
+    const parsed = slsaStatementSchema.safeParse(statement);
+    if (!parsed.success) {
+      throw new Error(`${source}: ${z.prettifyError(parsed.error)}`);
+    }
+    if (!parsed.data.subject.some((entry) => entry.digest.sha256 === subject.sha256)) {
+      throw new Error(`${source}: no subject carries sha256 ${subject.sha256}`);
+    }
+  },
+});
 
 export const createAttestations = async (): Promise<Attestations> => {
   const verifiers = await createBundleVerifiers();
 
-  const verify = async (target: AttestationTarget): Promise<void> => {
-    const url = `https://api.github.com/repos/${target.repository}/attestations/sha256:${target.sha256}`;
+  const verify = async (
+    subject: AttestationSubject,
+    requirements: readonly AttestationRequirement[],
+  ): Promise<void> => {
+    if (requirements.length === 0) {
+      throw new Error(`sha256:${subject.sha256}: no attestation requirement`);
+    }
+    const requiredTypes = new Set<string>();
+    for (const { predicateType } of requirements) {
+      if (requiredTypes.has(predicateType)) {
+        throw new Error(`sha256:${subject.sha256}: two requirements name ${predicateType}`);
+      }
+      requiredTypes.add(predicateType);
+    }
+
+    const url = `https://api.github.com/repos/${subject.repository}/attestations/sha256:${subject.sha256}`;
     const response = await fetch(url, { headers: githubApiHeaders() });
     if (!response.ok) {
       throw new Error(`GET ${url} → HTTP ${response.status}`);
@@ -123,49 +180,31 @@ export const createAttestations = async (): Promise<Attestations> => {
       throw new Error(`GET ${url}: ${z.prettifyError(parsed.error)}`);
     }
 
-    let releaseStatements = 0;
-    let slsaStatements = 0;
+    const satisfied = new Set<string>();
     for (const [index, entry] of parsed.data.attestations.entries()) {
       const bundle = await bundleOf(entry, url, index);
-      const type = statementTypeSchema.safeParse(statementOf(bundle, `${url}: attestation ${index}`));
+      const statement = statementOf(bundle, `${url}: attestation ${index}`);
+      const type = statementTypeSchema.safeParse(statement);
       if (!type.success) {
         throw new Error(`${url}: attestation ${index} has no predicateType`);
       }
-      if (type.data.predicateType === releasePredicateType) {
-        const source = `${describe(target, releasePredicateType)}: attestation ${index}`;
-        const statement = releaseStatementSchema.safeParse(statementOf(bundle, source));
-        if (!statement.success) {
-          throw new Error(`${source}: ${z.prettifyError(statement.error)}`);
-        }
-        try {
-          await verifiers.verify(bundle, releasePolicy);
-        } catch (error) {
-          throw new Error(`${source}: verification failed: ${messageOf(error)}`, { cause: error });
-        }
-        assertReleaseClaims(statement.data, target, source);
-        releaseStatements++;
-      } else if (type.data.predicateType === slsaPredicateType) {
-        const source = `${describe(target, slsaPredicateType)}: attestation ${index}`;
-        const statement = slsaStatementSchema.safeParse(statementOf(bundle, source));
-        if (!statement.success) {
-          throw new Error(`${source}: ${z.prettifyError(statement.error)}`);
-        }
-        try {
-          await verifiers.verify(bundle, slsaPolicy(target.identity));
-        } catch (error) {
-          throw new Error(`${source}: verification failed: ${messageOf(error)}`, { cause: error });
-        }
-        if (!statement.data.subject.some((subject) => subject.digest.sha256 === target.sha256)) {
-          throw new Error(`${source}: no subject carries sha256 ${target.sha256}`);
-        }
-        slsaStatements++;
+      const requirement = requirements.find((candidate) => candidate.predicateType === type.data.predicateType);
+      if (requirement === undefined) {
+        continue;
       }
+      const source = `${describe(subject, requirement.predicateType)}: attestation ${index}`;
+      try {
+        await verifiers.verify(bundle, requirement.policy);
+      } catch (error) {
+        throw new Error(`${source}: verification failed: ${messageOf(error)}`, { cause: error });
+      }
+      requirement.assert(statement, subject, source);
+      satisfied.add(requirement.predicateType);
     }
-    if (releaseStatements === 0) {
-      throw new Error(`${url}: no release attestation`);
-    }
-    if (slsaStatements === 0) {
-      throw new Error(`${url}: no SLSA v1 provenance attestation`);
+    for (const { predicateType } of requirements) {
+      if (!satisfied.has(predicateType)) {
+        throw new Error(`${url}: no ${predicateType} attestation`);
+      }
     }
   };
 
