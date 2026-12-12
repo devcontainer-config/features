@@ -8,7 +8,7 @@ import { checkTagNamespace, configFile } from "@/scripts/tasks/features/config.j
 import type { DockerArch } from "../architecture.js";
 import { dockerArchOptions, ridFor } from "../architecture.js";
 import type { Attestations } from "../attestations.js";
-import { createAttestations } from "../attestations.js";
+import { createAttestations, releaseAttestation, slsaProvenance } from "../attestations.js";
 import type { TrackedRelease } from "../githubReleases.js";
 import { artifactOf, trackedRelease, versionAliases } from "../githubReleases.js";
 
@@ -54,12 +54,13 @@ export const readConfig = config.read;
 const assetName = (version: string, arch: DockerArch): string => `gh_${version}_linux_${arch}.tar.gz`;
 
 const resolveArtifacts = async (attestations: Attestations, release: TrackedRelease): Promise<VersionEntry> => {
-  const tag = `v${release.version}`;
+  const { tag } = release;
   const purl = `pkg:github/${repository}@${tag}`;
+  const requirements = [releaseAttestation({ repository, tag, purl }), slsaProvenance(identity)];
   const entries = await Promise.all(
     dockerArchOptions.map(async (arch) => {
       const artifact = artifactOf(release, assetName(release.version, arch));
-      await attestations.verify({ repository, sha256: artifact.sha256, url: artifact.url, tag, purl, identity });
+      await attestations.verify({ repository, ...artifact }, requirements);
       return [ridFor(arch), artifact] as const;
     }),
   );

@@ -8,7 +8,7 @@ import { checkTagNamespace, configFile } from "@/scripts/tasks/features/config.j
 import type { DockerArch, Rid } from "../architecture.js";
 import { dockerArchOptions, ridFor, rids } from "../architecture.js";
 import type { Attestations } from "../attestations.js";
-import { createAttestations } from "../attestations.js";
+import { createAttestations, releaseAttestation, slsaProvenance } from "../attestations.js";
 import { gnuTriples, muslTriples } from "./paths.js";
 
 const uvIndexUrl = "https://raw.githubusercontent.com/astral-sh/versions/main/v1/uv.ndjson";
@@ -139,9 +139,13 @@ const resolveArtifacts = async (
       return [ridFor(arch), { url: artifact.url, sha256: artifact.sha256 }] as const;
     }),
   ) as Record<Rid, Artifact>;
+  const requirements = [releaseAttestation(release), slsaProvenance(release.identity)];
   for (const rid of rids) {
     const artifact = resolved[rid];
-    await attestations.verify({ ...release, sha256: artifact.sha256, url: artifact.url });
+    await attestations.verify(
+      { repository: release.repository, sha256: artifact.sha256, url: artifact.url },
+      requirements,
+    );
   }
   return resolved;
 };

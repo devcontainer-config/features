@@ -11,6 +11,8 @@ export interface ReleaseAsset {
 }
 
 export interface TrackedRelease {
+  // The release tag as published, such as `v1.2.3`.
+  tag: string;
   // The release tag with its `v` prefix removed.
   version: string;
   number: Version;
@@ -85,6 +87,7 @@ export const trackedRelease = async (repository: string, minimum?: Version): Pro
     }
     return [
       {
+        tag: release.tag_name,
         ...parsed,
         assets: release.assets.map((asset) => ({
           name: asset.name,
