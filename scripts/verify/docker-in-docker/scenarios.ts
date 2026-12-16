@@ -104,9 +104,9 @@ const innerRun = (selection: Selection): Exec => ({
   expect: { stdout: ["matched"] },
 });
 
-const absent = (command: readonly string[]): Exec => ({
-  command: [verifyScript("command-absent.sh"), ...command],
-  expect: { stdout: ["absent"] },
+const clientPlugins = (plugins: readonly string[]): Exec => ({
+  command: ["docker", "info", "--format", "{{range .ClientInfo.Plugins}}{{println .Name}}{{end}}"],
+  expect: { stdout: plugins },
 });
 
 const defaultExecs = (selection: Selection, workspace: Workspace): readonly Exec[] => [
@@ -163,20 +163,14 @@ const workloadExecs = (selection: Selection, workspace: Workspace): readonly Exe
 const smokeExecs = (selection: Selection, component: Component): readonly Exec[] => {
   switch (component) {
     case "engine":
-      return [
-        ready(selection),
-        engineVersion(selection),
-        daemonRoot,
-        absent(["docker", "buildx", "version"]),
-        absent(["docker", "compose", "version"]),
-      ];
+      return [ready(selection), engineVersion(selection), daemonRoot, clientPlugins([])];
     case "buildx":
       return [
         ready(selection),
         engineVersion(selection),
         buildxVersion(selection),
         daemonRoot,
-        absent(["docker", "compose", "version"]),
+        clientPlugins(["buildx"]),
       ];
     case "compose":
       return [
@@ -184,7 +178,7 @@ const smokeExecs = (selection: Selection, component: Component): readonly Exec[]
         engineVersion(selection),
         composeVersion(selection),
         daemonRoot,
-        absent(["docker", "buildx", "version"]),
+        clientPlugins(["compose"]),
       ];
     case "bundle":
       return [

@@ -56,7 +56,7 @@ export const derive = (section: PayloadSection, arch: DockerArch): Payload => {
       cache,
       url: archive.url,
       sha256: archive.sha256,
-      extract: { top: `ripgrep-${section.key}-${target}`, entries },
+      extract: { strip: "top", top: `ripgrep-${section.key}-${target}`, entries },
     },
   };
 };

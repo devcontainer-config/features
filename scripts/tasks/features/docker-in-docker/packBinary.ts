@@ -9,5 +9,4 @@ const csproj = path.resolve(projectRoot, "features/docker-in-docker/Feature/Feat
 
 const packPath = (rid: Rid): string => path.join(workspaces, "bin/docker-in-docker/Feature", rid);
 
-export const packFeatureBinary = (rid: Rid, force: boolean): Promise<string> =>
-  ensureFeatureBinary(csproj, packPath(rid), rid, force);
+export const packFeatureBinary = (rid: Rid): Promise<string> => ensureFeatureBinary(csproj, packPath(rid), rid);

@@ -35,7 +35,7 @@ export const derive = (section: PayloadSection, arch: DockerArch): Payload => {
   return {
     cache,
     present: path.join(cache, "bin/gh"),
-    tarball: { cache, url: artifact.url, sha256: artifact.sha256 },
+    tarball: { cache, url: artifact.url, sha256: artifact.sha256, extract: { strip: "top" } },
   };
 };
 

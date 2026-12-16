@@ -9,16 +9,8 @@ import type { Feature } from "./feature.js";
 import { requireBinary } from "./feature.js";
 import { extractTar } from "./tar.js";
 
-export const ensureFeatureBinary = async (
-  csproj: string,
-  directory: string,
-  rid: Rid,
-  force: boolean,
-): Promise<string> => {
+export const ensureFeatureBinary = async (csproj: string, directory: string, rid: Rid): Promise<string> => {
   const binaryPath = path.join(directory, "Feature");
-  if (!force && (await isFile(binaryPath))) {
-    return binaryPath;
-  }
   await project$$`dotnet publish ${[
     ...["--configuration", "Release"],
     ...["--runtime", rid],
@@ -37,7 +29,7 @@ const localBinary = async (binary: NonNullable<Feature["binary"]>, arch: DockerA
       `--install-dir is required for the ${ridFor(arch)} Feature binary: a local pack builds the host architecture only`,
     );
   }
-  return binary.ensure(ridFor(arch), false);
+  return binary.ensure(ridFor(arch));
 };
 
 const archivedBinary = async (installDir: string, arch: DockerArch): Promise<string> => {

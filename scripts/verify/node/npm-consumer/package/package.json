@@ -1,0 +1,7 @@
+{
+  "name": "verify-consumer",
+  "version": "1.0.0",
+  "bin": {
+    "verify-consumer": "./cli.ts"
+  }
+}

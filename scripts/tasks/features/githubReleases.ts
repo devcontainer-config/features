@@ -74,15 +74,15 @@ const fetchReleases = async (repository: string): Promise<z.infer<typeof release
   }
 };
 
-// The newest stable release of `repository` at or above `minimum`, by semantic version.
-export const trackedRelease = async (repository: string, minimum?: Version): Promise<TrackedRelease> => {
+// Every published stable release of `repository`, drafts and prereleases excluded, in API order.
+export const stableReleases = async (repository: string): Promise<TrackedRelease[]> => {
   const releases = await fetchReleases(repository);
-  const candidates = releases.flatMap((release): TrackedRelease[] => {
+  return releases.flatMap((release): TrackedRelease[] => {
     if (release.draft || release.prerelease) {
       return [];
     }
     const parsed = versionOf(release.tag_name);
-    if (parsed === undefined || (minimum !== undefined && compareVersions(parsed.number, minimum) < 0)) {
+    if (parsed === undefined) {
       return [];
     }
     return [
@@ -97,13 +97,29 @@ export const trackedRelease = async (repository: string, minimum?: Version): Pro
       },
     ];
   });
+};
+
+export const highestRelease = (releases: readonly TrackedRelease[], source: string): TrackedRelease => {
+  const [first, ...rest] = releases;
+  if (first === undefined) {
+    throw new Error(`${source} carries no release`);
+  }
+  return rest.reduce(
+    (best, candidate) => (compareVersions(candidate.number, best.number) > 0 ? candidate : best),
+    first,
+  );
+};
+
+// The newest stable release of `repository` at or above `minimum`, by semantic version.
+export const trackedRelease = async (repository: string, minimum?: Version): Promise<TrackedRelease> => {
+  const candidates = (await stableReleases(repository)).filter(
+    (release) => minimum === undefined || compareVersions(release.number, minimum) >= 0,
+  );
   if (candidates.length === 0) {
     const limit = minimum === undefined ? "" : ` at or above ${minimum.join(".")}`;
     throw new Error(`No stable release of ${repository}${limit}`);
   }
-  return candidates.reduce((best, candidate) =>
-    compareVersions(candidate.number, best.number) > 0 ? candidate : best,
-  );
+  return highestRelease(candidates, repository);
 };
 
 // The url and sha256 digest of the one release asset named `name`.

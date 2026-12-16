@@ -58,6 +58,10 @@
     "tlog",
     "usermod",
     "fulcio",
-    "oids"
+    "oids",
+    "pnpx",
+    "pnx",
+    "libatomic",
+    "shasums"
   ]
 }

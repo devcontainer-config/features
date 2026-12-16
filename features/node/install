@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+
+mkdir -p /usr/local/bin
+ln -sfn "$PWD/bin/node" /usr/local/bin/node
+ln -sfn "$PWD/bin/npm" /usr/local/bin/npm
+ln -sfn "$PWD/bin/npx" /usr/local/bin/npx
+
+if [ -e "$PWD/bin/corepack" ]; then
+  ln -sfn "$PWD/bin/corepack" /usr/local/bin/corepack
+fi
+
+# npm derives its default prefix from the node binary; a global install from a
+# build step would land off PATH.
+mkdir -p "$PWD/etc"
+printf 'prefix=/usr/local\n' > "$PWD/etc/npmrc"
+
+mkdir -p /etc/profile.d
+cat > /etc/profile.d/node.sh << 'PROFILE'
+NPM_CONFIG_PREFIX=${XDG_DATA_HOME:-$HOME/.local/share}/npm
+NPM_CONFIG_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/npm
+export NPM_CONFIG_PREFIX NPM_CONFIG_CACHE
+case ":${PATH}:" in
+  *":${NPM_CONFIG_PREFIX}/bin:"*) ;;
+  *) PATH="${PATH}:${NPM_CONFIG_PREFIX}/bin" ;;
+esac
+export PATH
+PROFILE

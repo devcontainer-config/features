@@ -27,7 +27,7 @@ export interface Feature {
     present(component: string, key: string, arch: DockerArch): Promise<boolean>;
   };
   binary?: {
-    ensure(rid: Rid, force: boolean): Promise<string>;
+    ensure(rid: Rid): Promise<string>;
   };
   gitTag(component: string, canonical: string): string;
 }

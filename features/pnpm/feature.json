@@ -1,0 +1,6 @@
+{
+  "id": "pnpm",
+  "name": "pnpm",
+  "description": "Installs the pnpm package manager.",
+  "image": "ghcr.io/devcontainer-config/features/pnpm"
+}

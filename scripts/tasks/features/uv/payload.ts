@@ -191,7 +191,7 @@ const fetchUvPayload = async (payload: UvPayload): Promise<void> =>
     cache: payload.cache,
     url: payload.archive.url,
     sha256: payload.archive.sha256,
-    extract: { top: `uv-${payload.triple}`, entries: uvBinaries },
+    extract: { strip: "top", top: `uv-${payload.triple}`, entries: uvBinaries },
   });
 
 const fetchPythonPayload = async (payload: PythonPayload): Promise<void> => {

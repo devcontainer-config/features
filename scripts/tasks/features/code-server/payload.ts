@@ -31,7 +31,7 @@ export const derive = (section: PayloadSection, arch: DockerArch): Payload => {
   const archive = section.entry[ridFor(arch)];
   return {
     cache,
-    tarball: { cache, url: archive.url, sha256: archive.sha256 },
+    tarball: { cache, url: archive.url, sha256: archive.sha256, extract: { strip: "top" } },
   };
 };
 

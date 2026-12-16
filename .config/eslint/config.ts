@@ -46,5 +46,14 @@ export default defineConfig(
     plugins: { unicorn: eslintPluginUnicorn },
     rules: { "unicorn/prefer-module": "error" },
   },
+  {
+    files: ["**/*.{js,cjs,mjs,jsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "Program", message: "JavaScript files are not allowed; write TypeScript instead." },
+      ],
+    },
+  },
   prettier,
 );
