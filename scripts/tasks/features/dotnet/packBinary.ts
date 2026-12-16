@@ -7,11 +7,8 @@ import { isFile } from "../architecture.js";
 import type { Assembly } from "./paths.js";
 import { packPath } from "./paths.js";
 
-const packBinary = async (assembly: Assembly, rid: Rid, force: boolean): Promise<string> => {
+const packBinary = async (assembly: Assembly, rid: Rid): Promise<string> => {
   const binaryPath = path.join(packPath(assembly, rid), assembly);
-  if (!force && (await isFile(binaryPath))) {
-    return binaryPath;
-  }
   await project$$`dotnet publish ${[
     ...["--configuration", "Release"],
     ...["--runtime", rid],
@@ -24,6 +21,6 @@ const packBinary = async (assembly: Assembly, rid: Rid, force: boolean): Promise
   return binaryPath;
 };
 
-export const ensureBuildBinary = (rid: Rid, force: boolean): Promise<string> => packBinary("Build", rid, force);
+export const ensureBuildBinary = (rid: Rid): Promise<string> => packBinary("Build", rid);
 
-export const ensureFeatureBinary = (rid: Rid, force: boolean): Promise<string> => packBinary("Feature", rid, force);
+export const ensureFeatureBinary = (rid: Rid): Promise<string> => packBinary("Feature", rid);

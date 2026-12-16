@@ -9,5 +9,4 @@ const csproj = path.resolve(projectRoot, "features/uv/Feature/Feature.csproj");
 
 const packPath = (rid: Rid): string => path.join(workspaces, "bin/uv/Feature", rid);
 
-export const packFeatureBinary = (rid: Rid, force: boolean): Promise<string> =>
-  ensureFeatureBinary(csproj, packPath(rid), rid, force);
+export const packFeatureBinary = (rid: Rid): Promise<string> => ensureFeatureBinary(csproj, packPath(rid), rid);

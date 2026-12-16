@@ -24,7 +24,7 @@ export const ensurePayload = async (
     console.log(`Payload already present at ${outPath}; skipping fetch`);
     return;
   }
-  const buildBinary = await ensureBuildBinary(ridFor(hostArch()), force);
+  const buildBinary = await ensureBuildBinary(ridFor(hostArch()));
   const tempPath = `${outPath}.tmp`;
   await rm(tempPath, { recursive: true, force: true });
   await $$`${[

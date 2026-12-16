@@ -106,7 +106,7 @@ const ensureEngine = async (section: EngineSection, arch: DockerArch, force: boo
     }
     await unpackArchive(tarball, {
       cache: cachePathOf(section, arch),
-      extract: { top: "docker" },
+      extract: { strip: "top", top: "docker" },
     });
   });
 };

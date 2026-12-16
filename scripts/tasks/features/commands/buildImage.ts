@@ -28,7 +28,6 @@ export const buildImage = async (args: string[]): Promise<void> => {
       arch: { type: "string" },
       tag: { type: "string", multiple: true },
       ...channelOptions,
-      force: { type: "boolean", default: false },
     },
   });
   const feature = featureSchema.parse(values.feature);
@@ -48,7 +47,7 @@ export const buildImage = async (args: string[]): Promise<void> => {
   }
   const featureBinaries: Partial<Record<DockerArch, string>> = {};
   if ((await feature.stage(component, key)).binary) {
-    featureBinaries[arch] = await requireBinary(feature).ensure(ridFor(arch), values.force);
+    featureBinaries[arch] = await requireBinary(feature).ensure(ridFor(arch));
   }
   const context = await assembleBuildContext(feature, component, key, [arch], featureBinaries);
   const entry = imageEntry(feature, await feature.document(), prefix, channel, { component, key });

@@ -99,15 +99,13 @@ const provisionComponent = async (
     await project$$`docker pull ${ref}`;
     return;
   }
-  const args = [
-    ...["--feature", feature],
-    ...["--component", component],
-    ...["--version", key],
+  const target = [...["--feature", feature], ...["--component", component], ...["--version", key]];
+  await project$$`tsx scripts/tasks/features/pipeline.ts fetch-payload ${[
+    ...target,
     ...(options.force ? ["--force"] : []),
-  ];
-  await project$$`tsx scripts/tasks/features/pipeline.ts fetch-payload ${args}`;
+  ]}`;
   await project$$`tsx scripts/tasks/features/pipeline.ts build-image ${[
-    ...args,
+    ...target,
     ...["--channel", options.channel],
     ...["--prefix", options.prefix],
   ]}`;
@@ -137,7 +135,7 @@ const provision = async (
 const buildTestImage = async (root: string, image: TestImage, scriptsPath: string): Promise<void> => {
   const ctxPath = await mkdtemp(path.join(root, "ctx-"));
   for (const file of image.files ?? []) {
-    await cp(file.source, path.join(ctxPath, file.name));
+    await cp(file.source, path.join(ctxPath, file.name), { recursive: true });
   }
   await cp(scriptsPath, path.join(ctxPath, "scripts"), { recursive: true });
   await project$$`docker buildx build ${[

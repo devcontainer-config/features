@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+mkdir -p /usr/local/bin
+for command in pnpm pn pnpx pnx; do
+  ln -sfn "$PWD/$command" "/usr/local/bin/$command"
+done
+
+mkdir -p /etc/profile.d
+cat > /etc/profile.d/pnpm.sh << 'PROFILE'
+pnpm_home=${PNPM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/pnpm}
+case ":${PATH}:" in
+  *":${pnpm_home}/bin:"*) ;;
+  *) PATH="${PATH}:${pnpm_home}/bin" ;;
+esac
+export PATH
+PROFILE

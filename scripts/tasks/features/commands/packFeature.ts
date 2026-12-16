@@ -20,7 +20,6 @@ export const packFeature = async (args: string[]): Promise<void> => {
       feature: featureOption,
       rid: { type: "string" },
       out: { type: "string" },
-      force: { type: "boolean", default: false },
     },
   });
   const feature = featureSchema.parse(values.feature);
@@ -30,7 +29,7 @@ export const packFeature = async (args: string[]): Promise<void> => {
     throw new Error(`--rid ${rid} does not match the host RID: a local pack builds ${ridFor(hostArch())}`);
   }
   const out = outSchema.parse(values.out);
-  const binaryPath = await binary.ensure(rid, values.force);
+  const binaryPath = await binary.ensure(rid);
   const archive = path.join(out, `${rid}.tar`);
   await mkdir(out, { recursive: true });
   await createTar(archive, path.dirname(binaryPath), [path.basename(binaryPath)]);

@@ -1,0 +1,6 @@
+{
+  "id": "node",
+  "name": "Node.js",
+  "description": "Installs Node.js.",
+  "image": "ghcr.io/devcontainer-config/features/node"
+}

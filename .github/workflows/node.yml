@@ -1,0 +1,27 @@
+name: "Node.js"
+
+on:
+  pull_request:
+    paths:
+      - "features/node/config.json"
+  push:
+    branches:
+      - main
+    paths:
+      - "features/node/config.json"
+  workflow_dispatch:
+
+concurrency:
+  group: "node-${{ github.ref }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+    permissions:
+      contents: write
+      packages: write
+    with:
+      feature: node
+      binaries: false
+      scenarios: '["default"]'
