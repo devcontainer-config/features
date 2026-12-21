@@ -1,7 +1,8 @@
 import { R_OK, W_OK, X_OK } from "node:constants";
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { $ } from "execa";
 import { expect, test } from "vitest";
@@ -111,4 +112,36 @@ test("dot-config watch", async () => {
 
   watch.kill();
   await watch.catch(() => ({}));
+});
+
+interface MappingSyncModule {
+  createMappingSync(sourcePath: string, targetPath: string): (eventSource: "source" | "target") => Promise<void>;
+}
+
+const loadSyncModule = async (): Promise<MappingSyncModule> => {
+  const syncModulePath = pathToFileURL("/usr/local/devcontainer-config/dot-config/sync.js").href;
+  return (await import(syncModulePath)) as MappingSyncModule;
+};
+
+test("dot-config watch ignores target write echo after a newer source change", async () => {
+  const rootPath = path.resolve(tmpdir(), "workspaces-watch-echo");
+  const tempPath = path.resolve(rootPath, "test");
+  const sourcePath = path.resolve(tempPath, ".config/test/test.txt");
+  const targetPath = path.resolve(tempPath, "../test.txt");
+  await rm(rootPath, { recursive: true, force: true });
+  await mkdir(path.dirname(sourcePath), { recursive: true });
+  await writeFile(sourcePath, "test1");
+
+  const syncModule = await loadSyncModule();
+  const mappingSync = syncModule.createMappingSync(sourcePath, targetPath);
+
+  await mappingSync("source");
+  expect(await readFile(targetPath, "utf-8")).toBe("test1");
+
+  await writeFile(sourcePath, "test2");
+  await mappingSync("target");
+  expect(await readFile(sourcePath, "utf-8")).toBe("test2");
+
+  await mappingSync("source");
+  expect(await readFile(targetPath, "utf-8")).toBe("test2");
 });

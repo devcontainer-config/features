@@ -7,42 +7,61 @@ import writeFileAtomic from "write-file-atomic";
 
 import { parseConfig } from "./config.js";
 
-export const syncFile = async (
-  sourcePath: string,
-  targetPath: string,
-  eventSource: "source" | "target",
-  eventName: "add" | "change" | "unlink",
-) => {
-  if (eventName === "unlink") {
-    if (eventSource === "source") {
-      await rm(targetPath, { force: true });
+interface FileContent {
+  bytes: Buffer;
+  hash: string;
+}
+
+const readFileContent = async (filePath: string): Promise<FileContent | undefined> => {
+  const bytes = await readFile(filePath).catch(() => undefined);
+  return bytes === undefined ? undefined : { bytes, hash: hash("sha256", bytes) };
+};
+
+const writeFileContent = async (filePath: string, content: FileContent) => {
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFileAtomic(filePath, content.bytes);
+};
+
+export const createMappingSync = (sourcePath: string, targetPath: string) => {
+  let syncedHash: string | undefined;
+
+  return async (eventSource: "source" | "target") => {
+    const eventPath = eventSource === "source" ? sourcePath : targetPath;
+    const otherPath = eventSource === "source" ? targetPath : sourcePath;
+    const eventContent = await readFileContent(eventPath);
+    const eventHash = eventContent?.hash ?? "";
+    if (eventHash === syncedHash) {
+      return;
     }
-  } else {
-    const algorithm = "sha256";
-    const source = await readFile(sourcePath).catch(() => undefined);
-    const target = await readFile(targetPath).catch(() => undefined);
-    const sourceHash = source === undefined ? undefined : hash(algorithm, source);
-    const targetHash = target === undefined ? undefined : hash(algorithm, target);
-    if (sourceHash !== targetHash) {
-      if (eventSource == "source") {
-        if (source !== undefined) {
-          await mkdir(path.dirname(targetPath), { recursive: true });
-          await writeFileAtomic(targetPath, source);
-        }
+    if (eventContent === undefined) {
+      if (eventSource === "target") {
+        // Target deletion leaves the source in place.
+        syncedHash = undefined;
       } else {
-        if (target !== undefined) {
-          await mkdir(path.dirname(sourcePath), { recursive: true });
-          await writeFileAtomic(sourcePath, target);
-        }
+        await rm(targetPath, { force: true });
+        syncedHash = "";
       }
+    } else {
+      const otherContent = await readFileContent(otherPath);
+      if (otherContent?.hash !== eventHash) {
+        await writeFileContent(otherPath, eventContent);
+      }
+      syncedHash = eventHash;
     }
-  }
+  };
 };
 
 export const sync = async (projectRoot: string) => {
   const mappings = await parseConfig(projectRoot);
   for (const { sourcePath, targetPath } of mappings) {
     winston.info(`[sync] ${sourcePath} -> ${targetPath}`);
-    await syncFile(sourcePath, targetPath, "source", "add");
+    const source = await readFileContent(sourcePath);
+    if (source === undefined) {
+      continue;
+    }
+    const target = await readFileContent(targetPath);
+    if (target?.hash !== source.hash) {
+      await writeFileContent(targetPath, source);
+    }
   }
 };

@@ -6,7 +6,7 @@ import winston from "winston";
 
 import { getDotConfigJsonPath, parseConfig } from "./config.js";
 import { createAsyncLock } from "./lock.js";
-import { syncFile } from "./sync.js";
+import { createMappingSync } from "./sync.js";
 
 export const watch = (projectRoot: string) => {
   const lock = createAsyncLock();
@@ -17,16 +17,17 @@ export const watch = (projectRoot: string) => {
       const newWatchers: FSWatcher[] = [];
       const mappings = await parseConfig(projectRoot);
       for (const { sourcePath, targetPath } of mappings) {
-        const watcher = chokidar.watch([sourcePath, targetPath]).on("all", (eventName, path) => {
+        const mappingSync = createMappingSync(sourcePath, targetPath);
+        const watcher = chokidar.watch([sourcePath, targetPath]).on("all", (eventName, changedPath) => {
           if (eventName === "add" || eventName === "change" || eventName === "unlink") {
             void (async () => {
               try {
-                const direction = path === sourcePath ? "->" : "<-";
+                const direction = changedPath === sourcePath ? "->" : "<-";
                 winston.info(`[${eventName}] ${sourcePath} ${direction} ${targetPath}`);
-                const eventSource = path === sourcePath ? "source" : "target";
-                await lock.invoke(() => syncFile(sourcePath, targetPath, eventSource, eventName));
+                const eventSource = changedPath === sourcePath ? "source" : "target";
+                await lock.invoke(() => mappingSync(eventSource));
               } catch (error) {
-                winston.error("syncFile:", error);
+                winston.error("sync:", error);
               }
             })();
           }
