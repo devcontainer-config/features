@@ -3,19 +3,19 @@
   "components": {
     "engine": {
       "versions": {
-        "29.10.1": {
+        "29.10.2": {
           "linux-x64": {
-            "manifest": "sha256:4c29c63b8c37a2a9db594630efb43c578c97f5cad8a3f028e7c493c0ad56ddb9",
-            "sha256": "061642059fa7f2ed9b2f04a327a951cff4249585cf04b2661c2a6539197c9962"
+            "manifest": "sha256:364f52dafb82fb4fa09a0d0097e85e74246cc1d1c3a598095fa846f80682d147",
+            "sha256": "6813af07af22b513006ef8c5a06ce9de8e19342274fdd300999ebd11ef5501d9"
           },
           "linux-arm64": {
-            "manifest": "sha256:c4dd5a2c896f58cd6047abd8936c9d49f83bd5f166060a137baaa2ac22f911db",
-            "sha256": "a38c8a9ef6d17bce07499bfd3a3688542274769dc3b4f75c06ea2705fe65053e"
+            "manifest": "sha256:c16296e6d142fdd1ca6b6d5084db983cfee36e2a1682ac52e2146210006ecd59",
+            "sha256": "99b00c61e432feedd1c723fb95c9d8b639e7d46948d527346764f467611d205f"
           }
         }
       },
       "aliases": {
-        "29.10.1": ["29.10", "29", "latest"]
+        "29.10.2": ["29.10", "29", "latest"]
       }
     },
     "buildx": {
@@ -54,14 +54,14 @@
     },
     "bundle": {
       "versions": {
-        "1.1.0": {
-          "engine": "29.10.1",
+        "1.2.0": {
+          "engine": "29.10.2",
           "buildx": "0.39.1",
           "compose": "5.8.1"
         }
       },
       "aliases": {
-        "1.1.0": ["latest"]
+        "1.2.0": ["latest"]
       }
     }
   }
